@@ -1,5 +1,6 @@
 """Gera as figuras e os números das tabelas do capítulo 14."""
 from figuras_base import *
+from autocorrelacao import autocorrelacao
 from alinhamento import alinhamento
 from exponencial import exponencial
 from movel import movel
@@ -57,6 +58,13 @@ def tab_alinha():
     print("sem desigualdade triangular:", [alinhamento(*map(np.array, q)) for q in (([0., 0, 1], [0., 1]), ([0., 1], [0., 1, 1]))])
 
 
+def fig_pressao():
+    d = np.load(codigos / "dados" / "catarina.npz"); i, j = abs(d["lon"] + 47).argmin(), abs(d["lat"] + 23.5).argmin(); y = d["p"][:, i, j] / 20; print("lugar", d["lon"][i], d["lat"][j], "n", len(y), "faixa", y.min(), y.max()); r = autocorrelacao(y, 48); k = 24; t = np.arange(len(y)); m = np.full(len(y), np.nan); m[12:-12] = np.convolve(y, np.r_[.5, np.ones(23), .5] / 24, "valid"); z = y - m; u = ~np.isnan(z); rz = autocorrelacao(z[u], 48); print("autocorrelação sem a média de 24 h, em 6, 12, 18, 24", rz[[6, 12, 18, 24]], "da série", r[[6, 12, 24]], "faixa do acaso", 1.96 / np.sqrt(u.sum()), "amplitude", z[u].std())
+    c = np.array([z[u & (t % 24 == h)].mean() for h in range(24)]); print("máximos do ciclo (UTC)", np.argsort(-c)[:4], "mínimos", np.argsort(c)[:4]); a0 = 96; dif = y[24:a0] - y[:a0 - 24]; s1 = np.diff(y[:a0]).std(); print("desvio do passo", s1, "erro médio absoluto: repetir o último", abs(y[a0:] - y[a0 - 1]).mean(), "repetir o dia", abs(y[a0:] - y[a0 - 24:a0]).mean())
+    fig, ax = plt.subplots(1, 3, figsize=(LARG, 1.75), layout="constrained", width_ratios=[1.3, 1.1, 1]); a = ax[0]; a.plot(t / 24, y, color=cores[0], lw=.9); a.plot(t / 24, m, color=cores[1], lw=1.2); a.set_xlabel("dias"); a.set_title("pressão (hPa)"); a.set_xticks(range(6)); a = ax[1]; b = 1.96 / np.sqrt(u.sum()); a.axhspan(-b, b, color=".9"); a.vlines(range(1, 49), 0, rz[1:], color=cores[0], lw=1); a.axhline(0, color="k", lw=.5); a.set_xticks([0, 12, 24, 36, 48]); a.set_xlabel("atraso (h)"); a.set_title("autocorrelação")
+    a = ax[2]; g = np.random.default_rng(3); q = np.arange(41); R = np.c_[np.zeros(20000), np.cumsum(g.normal(size=(20000, 40)), 1)]; a.fill_between(q, -1.96 * np.sqrt(q), 1.96 * np.sqrt(q), color=".88"); a.plot(q, R[:6].T, color=cores[0], lw=.6); a.set_xlabel("passos à frente"); a.set_title("faixas de $95\\%$"); f = .9; w = np.sqrt((1 - f**(2 * q)) / (1 - f**2)); a.plot(q, 1.96 * w, "--", color=cores[1], lw=.9); a.plot(q, -1.96 * w, "--", color=cores[1], lw=.9); print("passeios que saem da faixa em algum dos 40 passos", (abs(R[:, 1:]) > 1.96 * np.sqrt(q[1:])).any(1).mean()); salva(fig, "ser_pressao")
+
+
 if __name__ == "__main__":
-    F = [fig_janela, fig_exponencial, fig_aspecto, fig_reducao, fig_ciclo, tab_alinha]
+    F = [fig_janela, fig_exponencial, fig_aspecto, fig_reducao, fig_ciclo, tab_alinha, fig_pressao]
     principal({f.__name__: f for f in F}, F)

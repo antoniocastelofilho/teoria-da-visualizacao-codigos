@@ -1,5 +1,7 @@
 """Gera as figuras e os números das tabelas do capítulo 22."""
 from figuras_base import *
+from dependencia import dependencia
+from shapley import shapley
 from auc import auc
 from envoltoria import envoltoria
 from figuras_cap17 import le
@@ -69,6 +71,24 @@ def fig_roc():
     a.axvline(v[k], color=".6", lw=.6); a.set_xlabel("verdadeiros positivos"); a.set_ylabel("precisão"); a.legend(title="fração de positivos", fontsize=7.5, title_fontsize=7.5); a.set_ylim(0, 1.03); salva(fig, "int_roc")
 
 
+def fig_explica():
+    g = np.random.default_rng(2); n = 400; u = g.normal(size=n); X = np.c_[u + .15 * g.normal(size=n), u + .15 * g.normal(size=n)]; X = X[abs(X[:, 0] - X[:, 1]) < .5]; f = lambda Z: Z[:, 0]; h = lambda Z: Z[:, 0] - 3 * Z[:, 0] * np.maximum(abs(Z[:, 0] - Z[:, 1]) - .5, 0); t = np.linspace(-2, 2, 41); print("diferença nos dados", abs(f(X) - h(X)).max())
+    fig, ax = plt.subplots(1, 3, figsize=(LARG, 1.75), layout="constrained"); a = ax[0]; k = g.choice(len(X), 14, False); T, V = np.meshgrid(np.linspace(-2, 2, 9), X[k, 1]); a.plot(T, V, "+", ms=3, mew=.6, color=cores[1]); a.plot(*X.T, ".", ms=2, color=cores[0]); a.set(xlabel="$x_1$", ylabel="$x_2$", title="onde se avalia", xlim=(-2.6, 2.6), ylim=(-2.6, 2.6))
+    a = ax[1]
+    for F, c, l in ((f, cores[0], "$f$"), (h, cores[1], "$f'$")): a.plot(t, dependencia(F, X, 0, t)[1], color=c, label=l)
+    a.set(xlabel="$x_1$", title="dois modelos"); a.legend(fontsize=8); Z = np.c_[g.uniform(-1, 1, 400), g.choice([-1., 1.], 400)]; C, m = dependencia(lambda Z: Z.prod(1), Z, 0, np.linspace(-1, 1, 11)); a = ax[2]; a.plot(np.linspace(-1, 1, 11), C[:40].T, color=".7", lw=.5); a.plot(np.linspace(-1, 1, 11), m, color=cores[0], lw=1.6); a.set(xlabel="$x_1$", title="por item e média"); salva(fig, "int_explica")
+    v = {frozenset(): 0, frozenset({0}): 80, frozenset({1}): 60, frozenset({2}): 0, frozenset({0, 1}): 90, frozenset({0, 2}): 80, frozenset({1, 2}): 60, frozenset({0, 1, 2}): 90}; print("jogo", shapley(v.get, 3))
+
+
+def fig_saliencia():
+    X, r, _ = le("digitos.csv"); y = (r == "8") * 1; o = np.random.default_rng(0).permutation(len(X)); a = o[:400]; m = X[a].mean(0); Z = X - m; w = np.linalg.solve(Z[a].T @ Z[a] + 2000 * np.eye(64), Z[a].T @ (y[a] - y[a].mean())); b = [i for i in o[400:] if y[i]][:2]; s = Z @ w; print("notas dos dois 8, média dos 8 e dos outros", s[b], s[o[400:]][y[o[400:]] == 1].mean(), s[o[400:]][y[o[400:]] == 0].mean(), "soma das contribuições", (w * Z[b]).sum(1))
+    fig, ax = plt.subplots(1, 5, figsize=(LARG, 1.2), layout="constrained"); C = [w * Z[i] for i in b]; h = max(abs(c).max() for c in C)
+    for q, M, t in ((0, X[b[0]], "um 8"), (1, X[b[1]], "outro 8")): ax[q].imshow(M.reshape(8, 8), cmap="Greys"); limpa(ax[q], t)
+    ax[2].imshow(w.reshape(8, 8), cmap="RdBu", vmin=-abs(w).max(), vmax=abs(w).max()); limpa(ax[2], "gradiente")
+    for q in (0, 1): ax[3 + q].imshow(C[q].reshape(8, 8), cmap="RdBu", vmin=-h, vmax=h); limpa(ax[3 + q], ("contribuições\nno primeiro", "contribuições\nno segundo")[q])
+    salva(fig, "int_saliencia")
+
+
 if __name__ == "__main__":
-    F = [fig_lupa, fig_garimpo, fig_kmedias, tab_digitos, fig_roc]
+    F = [fig_lupa, fig_garimpo, fig_kmedias, tab_digitos, fig_roc, fig_explica, fig_saliencia]
     principal({f.__name__: f for f in F}, F)

@@ -1,5 +1,6 @@
 """Gera as figuras e os números das tabelas do capítulo 13."""
 from figuras_base import *
+from falta import falta
 from scipy.stats import norm
 from calibracao import calibracao
 from distancia_quantis import distancia_quantis
@@ -74,6 +75,19 @@ def tab_mudanca():
     for n, y in (("igual", g.standard_normal(2000)), ("deslocada 0,3", g.standard_normal(2000) + .3), ("desvio 1,3", 1.3 * g.standard_normal(2000)), ("5% em 4", np.where(g.random(2000) < .05, 4, g.standard_normal(2000)))): print(n, "área", distancia_quantis(x, y).round(3), "médias", (y.mean() - x.mean()).round(3))
 
 
+def fig_falta():
+    g = np.random.default_rng(5); n = 2000; x = g.uniform(20, 70, n); y = 2 + .06 * (x - 20) + g.normal(0, .7, n); p = 1 / (1 + np.exp(-(3.2 - .1 * (x - 20)))); v = g.random(n) < p; z = np.where(v, y, np.nan); m, c = falta(x, z)
+    r = np.corrcoef(y, v)[0, 1]; q = v.mean(); print("média", y.mean(), "observada", m, "corrigida", c, "fração vista", q, "correlação", r, "desvio", y.std(), "fórmula", r * y.std() * np.sqrt((1 - q) / q)); w = np.where(v, y, m); print("desvio dos vistos", y[v].std(), "preenchido", w.std(), "raiz de p", np.sqrt(q), "corr com x: todos, vistos, preenchidos", [round(np.corrcoef(*k)[0, 1], 3) for k in ((x, y), (x[v], y[v]), (x, w))])
+    fig, ax = plt.subplots(1, 3, figsize=(LARG, 1.75), layout="constrained", width_ratios=[1.25, 1.1, .75]); a = ax[0]; k = np.arange(300); a.plot(x[k][v[k]], y[k][v[k]], ".", ms=2.5, color=cores[0]); a.plot(x[k][~v[k]], 0 * k[~v[k]] - .3, "|", ms=6, mew=.6, color=cores[1]); a.axhline(0, color=".7", lw=.6); a.set_xlabel("$x$"); a.set_ylabel("$y$"); a.set_yticks([0, 2, 4, 6]); a.set_title("faltas à parte")
+    a = ax[1]; h = np.arange(-.5, 8, .25); a.hist(w, h, color=cores[1], label="postos na média"); a.hist(y[v], h, color=cores[0], label="vistos"); a.hist(y, h, histtype="step", color="k", lw=.8, label="todos"); a.set_yticks([]); a.set_xlabel("$y$"); a.set_ylim(0, 1000); a.legend(fontsize=7, loc="upper right"); a.set_title("preenchido")
+    a = ax[2]; t = g.random((60, 1)); M = np.c_[g.random(60) < .08, t < .3, t < .3, g.random(60) < .15, t < .45]; o = np.lexsort(M.T[[0, 3, 1, 4]]); a.imshow(M[o], cmap=matplotlib.colors.ListedColormap([".88", cores[1]]), aspect="auto", interpolation="nearest"); a.set_xticks(range(5), list("abcde")); a.set_yticks([]); a.set_ylabel("itens"); a.set_title("onde falta"); salva(fig, "dis_falta")
+
+
+def num_hastes():
+    from scipy.stats import norm
+    q = norm.ppf(.75); print("fração de normais fora das hastes", 2 * norm.sf(q + 1.5 * 2 * q))
+
+
 if __name__ == "__main__":
-    F = [fig_largura, fig_taxas, fig_caixa, fig_simpson, fig_calibra, tab_mudanca]
+    F = [fig_largura, fig_taxas, fig_caixa, fig_simpson, fig_calibra, tab_mudanca, fig_falta, num_hastes]
     principal({f.__name__: f for f in F}, F)

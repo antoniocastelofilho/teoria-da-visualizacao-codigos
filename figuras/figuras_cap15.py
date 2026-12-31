@@ -99,6 +99,13 @@ def tab_validacao():
     for n, v in L.items(): print(n, "R2 mediano", np.median(v).round(2), "quartis", np.quantile(v, [.25, .75]).round(2))
 
 
+def num_areas():
+    g = np.random.default_rng(0); n = 64; u = np.arange(n); L = []
+    for _ in range(200):
+        f = sum(g.normal() * np.cos(2 * np.pi * (a * u[:, None] + b * u) / n + g.uniform(0, 6.3)) for a in range(3) for b in range(3) if a + b); f = f / f.std(); X, Y = f + 3 * g.normal(size=(2, n, n)); L.append([np.corrcoef(*(Z.reshape(n // k, k, n // k, k).mean((1, 3)).ravel() for Z in (X, Y)))[0, 1] for k in (1, 4, 8, 16)])
+    print("correlação por célula e em blocos de lado 4, 8, 16", np.mean(L, 0), "desvio", np.std(L, 0))
+
+
 if __name__ == "__main__":
-    F = [fig_tissot, fig_milnor, fig_classes, fig_funil, fig_moran, tab_validacao]
+    F = [fig_tissot, fig_milnor, fig_classes, fig_funil, fig_moran, tab_validacao, num_areas]
     principal({f.__name__: f for f in F}, F)

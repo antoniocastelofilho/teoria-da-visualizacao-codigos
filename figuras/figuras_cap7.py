@@ -1,5 +1,6 @@
 """Gera as figuras e os números das tabelas do capítulo 7."""
 from figuras_base import *
+from velocidade import velocidade
 from lic import lic
 from multilinear import multilinear
 from rk4 import rk4
@@ -117,5 +118,16 @@ def tab_espiral():
         ang = np.unwrap(np.arctan2(*(X - X.mean(0)).T[::-1])); print(hg, "div máx", abs(dv).max(), "psi", p[0], "->", p[-1], "voltas", abs(ang[-1] - ang[0]) / 2 / np.pi)
 
 
+def fig_difusao():
+    g = np.random.default_rng(1); d = np.array([[-1.6], [-1.2], [1.0], [1.4], [1.7]]); n = 40; z = np.sort(g.normal(size=n)); k = g.integers(5, size=n); fig, ax = plt.subplots(1, 3, figsize=(LARG, 1.75), layout="constrained", width_ratios=[1, 1, 1.05]); a = ax[0]; a.plot([0, 1], [z, d[k, 0]], color=cores[1], lw=.6); a.set_title("misturas"); a.set_ylabel("$x$")
+    t = 1 - np.geomspace(1, 1e-3, 400); x = np.linspace(-2.6, 2.6, 40)[:, None]; L = [x]
+    for s, u in zip(t, t[1:]): h = u - s; q = velocidade(x, s, d); x = x + h * velocidade(x + h / 2 * q, s + h / 2, d); L.append(x)
+    L = np.array(L)[..., 0]; print("ordem mantida", (np.diff(L, axis=1) > 0).all(), "distância final ao dado mais próximo", abs(L[-1][:, None] - d.T).min(1).max()); a = ax[1]; a.plot(t, L, color=cores[0], lw=.6); a.set_title("linhas do campo")
+    for a in ax[:2]: a.set_ylim(-2.7, 2.7); a.set_xlabel("$t$"); a.set_xticks([0, 1])
+    u = np.linspace(-2.7, 2.7, 1500); a = ax[2]
+    for s, c in ((.5, ".7"), (.8, cores[1]), (.95, cores[0])): p = np.exp(-(u[:, None] - s * d.T)**2 / (2 * (1 - s)**2)).mean(1) / ((1 - s) * np.sqrt(2 * np.pi)); a.semilogy(u, p, color=c, lw=1, label=f"$t={str(s).replace('.', '{,}')}$"); print(s, "menor densidade entre os grupos", p[abs(u) < .9].min())
+    a.set_ylim(1e-10, 1e10); a.set_xlabel("$x$"); a.legend(fontsize=7, loc="upper center", borderaxespad=0.1); a.set_title("densidade"); salva(fig, "lin_difusao")
+
+
 if __name__ == "__main__":
-    principal(globals(), [fig_tres, fig_integradores, fig_catarina, fig_lic, fig_fluxo, tab_ordem, tab_espiral])
+    principal(globals(), [fig_tres, fig_integradores, fig_catarina, fig_lic, fig_fluxo, tab_ordem, tab_espiral, fig_difusao])

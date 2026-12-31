@@ -1,5 +1,8 @@
 """Gera as figuras e os números das tabelas do capítulo 21."""
 from figuras_base import *
+from kmedias import kmedias
+from nomes_grupos import nomes_grupos
+from tsne import tsne
 from espectrograma import espectrograma
 from figuras_cap17 import dados, le
 from fluxo import fluxo
@@ -85,6 +88,17 @@ def tab_digitos():
     print("deslocado", np.median(s), "vizinho mais próximo", np.median(np.nanmin(D, 1)), "mais próximo de outro algarismo", np.median(o), "par qualquer", np.nanmedian(D), "fração em que o deslocado é mais distante que outro algarismo", (s > o).mean())
 
 
+def fig_contexto():
+    P, T, *_ = machado(); F = np.bincount(T); voc = np.argsort(-F, kind="stable")[:6000]; pos = -np.ones(len(P), int); pos[voc] = np.arange(6000); U, s, V = vetores_palavras(pos[T], 6000); W = U * np.sqrt(s); g = np.random.default_rng(0); C, r, n = pedacos([1000], g); D = C[:, voc]; X = D @ W / D.sum(1)[:, None]; w = np.log(len(D) / (D > 0).sum(0).clip(1)); Xi = (D * w) @ W / (D @ w)[:, None]; L = {}
+    cos = lambda Z: Z / np.linalg.norm(Z, axis=1)[:, None]; i, j = np.triu_indices(len(X), 1); o = r[i] != r[j]
+    for k, Z in (("média", X), ("média, centrada", X - X.mean(0)), ("raras, centrada", Xi - Xi.mean(0))): Z = cos(Z); S = Z @ Z.T; q = S[i, j]; L[k] = q; print(k, "cosseno médio", q.mean(), "romances diferentes: média e 95%", q[o].mean(), np.quantile(q[o], .95), "mínimo", q.min(), "mesmo romance", q[~o].mean(), "vizinho do mesmo romance", (r[vizinho(Z)] == r).mean())
+    print("previsto |m|^2/(|m|^2+s^2)", (X.mean(0)**2).sum() / (X**2).sum(1).mean(), "pedaços", len(X)); Z = cos(Xi - Xi.mean(0)); q, _, _ = min((kmedias(Z, Z[g.choice(len(Z), 6, False)]) for _ in range(30)), key=lambda t: t[2]); N = nomes_grupos(D, q, 3)
+    fig, ax = plt.subplots(1, 2, figsize=(LARG, 2.1), layout="constrained", width_ratios=[1, 1.35]); a = ax[0]; h = np.linspace(-1, 1, 81); a.hist(L["média"], h, density=True, color=cores[1], label="como saem"); a.hist(L["média, centrada"], h, density=True, color=cores[0], alpha=.8, label="sem a média"); a.set_yticks([]); a.set_xlabel("cosseno entre dois pedaços"); a.legend(fontsize=7.5, loc="upper left")
+    a = ax[1]; E, l, _ = np.linalg.svd(Z, full_matrices=False); Y, _ = tsne(np.sqrt(np.maximum(2 - 2 * Z @ Z.T, 0)), 30, (E * l)[:, :2]); a.scatter(*Y.T, s=3, c=q, cmap="Dark2", lw=0)
+    for k in range(6): t = [str(P[voc[x]]) for x in N[k]]; print(k, (q == k).sum(), t, np.bincount(r[q == k], minlength=10)); a.text(*np.median(Y[q == k], 0), "\n".join(t), fontsize=6.5, ha="center", va="center", bbox=dict(fc="w", ec="none", alpha=.75, pad=.5))
+    limpa(a, "grupos com as suas palavras"); salva(fig, "txt_contexto")
+
+
 if __name__ == "__main__":
-    F = [fig_textos, tab_palavras, fig_atencao, fig_fluxo, fig_som, tab_digitos]
+    F = [fig_textos, tab_palavras, fig_atencao, fig_fluxo, fig_som, tab_digitos, fig_contexto]
     principal({f.__name__: f for f in F}, F)

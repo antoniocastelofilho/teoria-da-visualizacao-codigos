@@ -1,5 +1,6 @@
 """Gera as figuras e os números das tabelas do capítulo 6."""
 from figuras_base import *
+from mancha import mancha
 from gradiente_raio import gradiente_raio
 from integra import integra
 from preintegra import preintegra
@@ -107,5 +108,18 @@ def tab_vazio():
         print(nome, np.round(r, 3))
 
 
+def fig_manchas():
+    g = np.random.default_rng(0); n = 1100; u, v = g.uniform(0, 2 * np.pi, (2, 4 * n)); k = g.random(4 * n) < (1 + .4 * np.cos(v)) / 1.4; u, v = u[k][:n], v[k][:n]; n = len(u); e = np.stack([np.cos(u) * np.cos(v), np.sin(u) * np.cos(v), np.sin(v)], -1); p = np.stack([(1 + .4 * np.cos(v)) * np.cos(u), (1 + .4 * np.cos(v)) * np.sin(u), .4 * np.sin(v)], -1); q = np.radians(50); R = np.array([[1, 0, 0], [0, np.cos(q), -np.sin(q)], [0, np.sin(q), np.cos(q)]]); p = p @ R.T + [0, 0, 5]; e = e @ R.T; luz = np.array([.4, -.6, -.7]) / np.linalg.norm([.4, -.6, -.7]); N = 220; s = np.linspace(-1.25, 1.25, N); X = np.stack(np.meshgrid(s, s), -1); I = []
+    for esc in (.35, 1):
+        L, A = np.zeros((N, N)), np.zeros((N, N))
+        for i in np.argsort(p[:, 2]): c, S = mancha(p[i], esc**2 * (.075**2 * (np.eye(3) - np.outer(e[i], e[i])) + .01**2 * np.outer(e[i], e[i])), 4.5); w = X - c; al = .95 * np.exp(-np.einsum("...i,ij,...j", w, np.linalg.inv(S + 1e-5 * np.eye(2)), w) / 2); L += (1 - A) * al * (.15 + .85 * max(e[i] @ luz, 0)); A += (1 - A) * al
+        I.append(L + 1 - A)
+    fig, ax = plt.subplots(1, 3, figsize=(LARG, 1.75), layout="constrained", width_ratios=[1, 1, 1.25])
+    for a, M, t in zip(ax, I, ("manchas reduzidas", "manchas inteiras")): a.imshow(M, cmap="gray", vmin=0, vmax=1); limpa(a, t)
+    a = ax[2]; z = np.linspace(-8, 8, 8001); D = np.linspace(-3, 3, 121); h = z[1] - z[0]; G = lambda m: 1.2 * np.exp(-(z - m)**2 / 2) / np.sqrt(2 * np.pi); al = 1 - np.exp(-1.2); V = []
+    for d in D: t1, t2 = G(-d / 2), G(d / 2); V.append((t1 * np.exp(-np.cumsum(t1 + t2) * h)).sum() * h)
+    a.plot(D, V, color=cores[0], label="integral"); a.plot(D, np.where(D > 0, al, al * (1 - al)), color=cores[1], lw=1, label="em ordem"); a.set_xlabel("distância entre os centros"); a.set_ylabel("luz da primeira"); a.legend(fontsize=7, loc="upper left"); a.set_ylim(0, 1); print("salto", al**2, "no meio", V[60], "alfa", al); salva(fig, "vol_manchas")
+
+
 if __name__ == "__main__":
-    principal(globals(), [fig_raio, fig_modos, fig_preint, fig_arcos, tab_ordem, tab_limite, tab_vazio])
+    principal(globals(), [fig_raio, fig_modos, fig_preint, fig_arcos, tab_ordem, tab_limite, tab_vazio, fig_manchas])

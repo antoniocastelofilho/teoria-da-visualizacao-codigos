@@ -6,6 +6,14 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 from acaso import acaso
 from auc import auc
+from autocorrelacao import autocorrelacao
+from dependencia import dependencia
+from direcao import baricentro, cruzamentos_camadas, niveis_direcao
+from falta import falta
+from mancha import mancha
+from nomes_grupos import nomes_grupos
+from shapley import shapley
+from velocidade import velocidade
 from bissecao import bissecao
 from camadas import camadas
 from bradley import bradley
@@ -995,3 +1003,111 @@ def test_seriacao():
     x = np.random.default_rng(35).random(40)
     d = np.diff(x[seriacao(np.exp(-abs(x[:, None] - x)))])
     assert (d > 0).all() or (d < 0).all()
+
+
+def test_falta():
+    g = np.random.default_rng(41)
+    x = g.uniform(0, 1, 200000)
+    y = x + g.normal(size=len(x))
+    m = y.mean()
+    y[g.random(len(x)) < x] = np.nan
+    vista, certa = falta(x, y, 50)
+    assert vista < m - .1 and abs(certa - m) < .02
+    # a fórmula do viés vale exatamente na tabela completa
+    z = np.arange(10.)
+    r = np.array([1, 1, 1, 0, 1, 0, 1, 0, 0, 0])
+    p = r.mean()
+    assert np.isclose(z[r == 1].mean() - z.mean(), np.corrcoef(z, r)[0, 1] * z.std() * np.sqrt((1 - p) / p))
+
+
+def test_dependencia():
+    X = np.random.default_rng(42).normal(size=(30, 3))
+    t = np.linspace(-1, 1, 7)
+    C, m = dependencia(lambda Z: Z[:, 0]**2 + Z[:, 1] * Z[:, 2], X, 0, t)
+    assert np.allclose(C - C[:, :1], t**2 - t[0]**2)
+    assert np.allclose(m - m[0], t**2 - t[0]**2)
+    C, m = dependencia(lambda Z: Z[:, 0] * Z[:, 1], X, 0, t)
+    assert np.allclose(m, t * X[:, 1].mean())
+
+
+def test_shapley():
+    v = {(): 0, (0,): 80, (1,): 60, (2,): 0, (0, 1): 90, (0, 2): 80, (1, 2): 60, (0, 1, 2): 90}
+    assert np.allclose(shapley(lambda S: v[tuple(sorted(S))], 3), [55, 35, 0])
+    # modelo linear: w (x - m), mesmo com colunas dependentes
+    g = np.random.default_rng(43)
+    X = g.normal(size=(50, 4)) @ g.normal(size=(4, 4))
+    w, x = g.normal(size=(2, 4))
+
+    def nota(S):
+        Z = X.copy()
+        Z[:, list(S)] = x[list(S)]
+        return (Z @ w).mean()
+    assert np.allclose(shapley(nota, 4), w * (x - X.mean(0)))
+
+
+def test_nomes_grupos():
+    N = np.array([[9, 0, 5, 1], [8, 1, 5, 0], [0, 7, 5, 0], [0, 9, 5, 0]])
+    r = np.array([0, 0, 1, 1])
+    N[1, 1] = 0
+    assert nomes_grupos(N, r, 1).ravel().tolist() == [0, 1]
+
+
+def test_direcao():
+    A = np.zeros((5, 5), int)
+    for i, j in ((1, 2), (1, 3), (2, 4), (3, 4), (1, 4), (4, 5)):
+        A[i - 1, j - 1] = 1
+    assert niveis_direcao(A).tolist() == [0, 1, 1, 2, 3]
+    A[4, 0] = 1
+    with pytest.raises(ValueError):
+        niveis_direcao(A)
+    # há uma ordem sem cruzamentos, e o baricentro a acha
+    g = np.random.default_rng(44)
+    for _ in range(20):
+        A = np.zeros((14, 14), int)
+        baixo = 7 + g.permutation(7)
+        for k in range(7):
+            A[k, baixo[k]] = 1
+            A[k, baixo[min(k + 1, 6)]] = 1
+        c = np.repeat([0, 1], 7)
+        assert cruzamentos_camadas(A, baricentro(A, c, 1)) == 0
+    A = np.zeros((4, 4), int)
+    A[0, 3] = A[1, 2] = 1
+    assert cruzamentos_camadas(A, [np.array([0, 1]), np.array([2, 3])]) == 1
+
+
+def test_velocidade():
+    g = np.random.default_rng(45)
+    dados = g.normal(size=(5, 2))
+    x = g.normal(size=(6, 2))
+    assert np.allclose(velocidade(x, 0., dados), dados.mean(0) - x)
+    # v = (x + (1 - t) grad ln rho) / t, com o gradiente por diferenças
+    t, h = .6, 1e-5
+
+    def lnrho(x):
+        return np.log(np.exp(-((x[:, None] - t * dados)**2).sum(-1) / (2 * (1 - t)**2)).sum(1))
+    G = np.stack([(lnrho(x + h * e) - lnrho(x - h * e)) / (2 * h) for e in np.eye(2)], 1)
+    assert np.allclose(velocidade(x, t, dados), (x + (1 - t) * G) / t, atol=1e-6)
+    x = g.normal(size=(40, 2))
+    for k in range(2000):
+        x = x + velocidade(x, k / 2000, dados) / 2000
+    assert np.sqrt(((x[:, None] - dados)**2).sum(-1)).min(1).max() < 1e-2
+
+
+def test_mancha():
+    c, S = mancha([0, 0, 4.], .01 * np.eye(3), 2.)
+    assert np.allclose(c, 0) and np.allclose(S, .01 * (2 / 4)**2 * np.eye(2))
+    g = np.random.default_rng(46)
+    M = g.normal(size=(3, 3)) * .01
+    p0 = np.array([.5, -.3, 5.])
+    P = p0 + g.normal(size=(200000, 3)) @ M.T
+    c, S = mancha(p0, M @ M.T, 1.5)
+    q = 1.5 * P[:, :2] / P[:, 2:]
+    assert np.allclose(q.mean(0), c, atol=1e-4) and np.allclose(np.cov(q.T), S, rtol=.03, atol=1e-7)
+
+
+def test_autocorrelacao():
+    t = np.arange(2400)
+    r = autocorrelacao(np.cos(2 * np.pi * t / 24), 24)
+    assert np.isclose(r[0], 1) and r[24] > .98 and r[12] < -.98
+    r = autocorrelacao(np.random.default_rng(47).normal(size=4000), 200)[1:]
+    assert .9 < (abs(r) < 1.96 / np.sqrt(4000)).mean() < .99

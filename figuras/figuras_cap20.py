@@ -1,5 +1,6 @@
 """Gera as figuras e os números das tabelas do capítulo 20."""
 from figuras_base import *
+from direcao import baricentro, cruzamentos_camadas, niveis_direcao
 from matplotlib.collections import LineCollection
 from scipy.sparse.csgraph import connected_components, shortest_path
 from cruzamentos import cruzamentos
@@ -84,6 +85,25 @@ def fig_matriz():
     corte = [(int((A[y == k][:, y != k]).sum()), round(lam[0] * (y == k).sum() * (y != k).sum() / n, 1)) for k in range(3)]; print("cortes e cotas", corte); salva(fig, "red_matriz")
 
 
+def fig_direcao():
+    g = np.random.default_rng(4); n = 26; c0 = np.sort(np.r_[np.repeat(np.arange(6), 4), [2, 3]]); A = np.zeros((n, n), bool); r = g.permutation(n)
+    for j in range(n):
+        if c0[j]:
+            q = np.flatnonzero(c0 == c0[j] - 1); k = np.argsort(abs(q % 4 - j % 4) + .9 * g.random(len(q)))[:1 + (g.random() < .6)]; A[q[k], j] = True
+    A = A[np.ix_(r, r)]; c = niveis_direcao(A); B = np.array([0]); C0 = [np.flatnonzero(c == k) for k in range(c.max() + 1)]; C1 = min((baricentro(A[np.ix_(p, p)], c[p], 20) for p in [np.arange(n)] + [g.permutation(n) for _ in range(0)]), key=lambda C: cruzamentos_camadas(A, C)); S = (A | A.T).astype(float); print("ligações", A.sum(), "camadas", c.max() + 1, "saltos", [(c[j] - c[i]) for i, j in zip(*np.nonzero(A)) if c[j] - c[i] != 1], "cruzamentos", cruzamentos_camadas(A, C0), cruzamentos_camadas(A, C1))
+    from scipy.sparse.csgraph import connected_components; print("partes", connected_components(S)[0]); Y = [forcas(S, g.normal(size=(n, 2)))]
+    for C in (C0, C1):
+        P = np.zeros((n, 2))
+        for k, l in enumerate(C): P[l] = np.c_[np.arange(len(l)) - (len(l) - 1) / 2, np.full(len(l), -k)]
+        Y.append(P)
+    from cruzamentos import cruzamentos; e = np.argwhere(np.triu(S > 0)); print("cruzamentos nas forças", cruzamentos(Y[0], e))
+    fig, ax = plt.subplots(1, 3, figsize=(LARG, 2.1), layout="constrained")
+    for a, P, t in zip(ax, Y, ("forças", "camadas, ordem do arquivo", "camadas, baricentro")):
+        for i, j in np.argwhere(A): a.annotate("", P[j], P[i], arrowprops=dict(arrowstyle="-|>", lw=.6, color=".45", shrinkA=2, shrinkB=2.5, mutation_scale=5))
+        a.scatter(*P.T, s=14, c=c, cmap="viridis_r", zorder=3, lw=0); limpa(a, t); a.margins(.08)
+    salva(fig, "red_direcao")
+
+
 if __name__ == "__main__":
-    F = [fig_quatro, fig_lei, fig_vinhos, fig_matriz]
+    F = [fig_quatro, fig_lei, fig_vinhos, fig_matriz, fig_direcao]
     principal({f.__name__: f for f in F}, F)
