@@ -9,3 +9,19 @@
 - Aviso exigido pela licença Copernicus: contains modified Copernicus Climate Change Service information 2004. Neither the European Commission nor ECMWF is responsible for any use that may be made of the Copernicus information or data it contains. Texto da licença: https://apps.ecmwf.int/datasets/licences/copernicus/
 - Linha de costa: Natural Earth, 1:50 milhões, domínio público.
 
+
+## `vinhos.csv` e `digitos.csv`
+
+- `vinhos.csv`: 178 vinhos, 13 medidas químicas e o cultivar. Wine, de S. Aeberhard e M. Forina (1992), UCI Machine Learning Repository, https://doi.org/10.24432/C5PC7J
+- `digitos.csv`: 1797 dígitos manuscritos de 8 x 8 pontos e o algarismo. Optical Recognition of Handwritten Digits (conjunto de teste), de E. Alpaydin e C. Kaynak (1998), UCI Machine Learning Repository, https://doi.org/10.24432/C50P49
+- Licença dos dois: CC BY 4.0. Mudanças: nomes das colunas e formato do arquivo.
+
+## `machado.npz`
+
+- Os dez romances de Machado de Assis (1839 a 1908), em domínio público, como sequência de palavras em minúsculas, sem pontuação nem números: `palavras` (vocabulário em ordem alfabética), `texto` (índice de cada palavra), `inicio` (onde começa cada romance), `titulos` e `anos`.
+- Origem: Obra Completa, edição eletrônica do Ministério da Educação, pelo corpus `machado` do NLTK. Mudanças: separação em palavras e retirada do cabeçalho.
+
+## `mapas.npz`
+
+- `terra`: contornos dos continentes, 1:110 milhões. `contornos`, `inicio`, `uf`: contornos das 27 unidades da federação, 1:50 milhões, onde começa cada uma e a sigla. Longitude e latitude em graus, com `nan` entre as partes. Origem: Natural Earth, domínio público, https://www.naturalearthdata.com
+- `pop`: população de cada unidade em 2020, soma das estimativas do IBGE para os municípios.
